@@ -130,6 +130,7 @@ function chooseTrack(){
   const section=sections[Number(els.chapter.value)];
   if(!section)return;
   els.recording.pause();els.recording.src=section.mp3;els.recording.load();
+  updateRecordingToggle();
   els.download.href=section.mp3;els.download.hidden=false;
   els.recordingStatus.textContent=Number(section.seconds)<60?`${section.title} · 녹음이 1분 미만이라 원문과 맞지 않을 수 있습니다`:`${section.title} · LibriVox 원본 MP3`;
   els.progress.style.width='0%';
@@ -301,7 +302,10 @@ els.area.addEventListener('click',event=>{
   followRecording();
   els.recordingStatus.textContent='예상 위치를 맞췄습니다 · 어긋나면 현재 구절을 다시 누르세요';
 });
-els.recording.addEventListener('error',()=>{if(els.recording.src)els.recordingStatus.textContent='MP3 재생에 실패했습니다. LibriVox 링크에서 들어 주세요.'});
+els.recording.addEventListener('error',()=>{
+  updateRecordingToggle();
+  if(els.recording.src)els.recordingStatus.textContent='MP3 재생에 실패했습니다. LibriVox 링크에서 들어 주세요.';
+});
 els.recording.addEventListener('ended',()=>{
   if(els.chapter.selectedIndex<sections.length-1){
     els.chapter.selectedIndex++;chooseTrack();els.recording.play().catch(()=>{els.recordingStatus.textContent='다음 장을 재생 버튼으로 시작해 주세요.'});
