@@ -16,8 +16,8 @@ const books = [
 ];
 const librivoxIds=new Set([11,1661,17396,55,1232,1497,1404,829,996,1524,8800,34901]);
 const $ = selector => document.querySelector(selector);
-const els = {grid:$('#bookGrid'),template:$('#bookTemplate'),reader:$('#reader'),area:$('#readingArea'),title:$('#readerTitle'),author:$('#readerAuthor'),meta:$('#readerMeta'),cover:$('#readerCover'),link:$('#gutenbergLink'),audio:$('#librivoxLink'),voice:$('#voiceSelect'),rate:$('#rateSelect'),play:$('#playButton'),playLabel:$('#playLabel'),status:$('#statusText'),progress:$('#progressBar'),pageCount:$('#pageCount'),prev:$('#prevPage'),next:$('#nextPage'),sourceSwitch:$('#sourceSwitch'),recordingMode:$('#recordingMode'),browserMode:$('#browserMode'),recordingPanel:$('#recordingPanel'),browserControls:$('#browserControls'),recording:$('#recording'),recordingToggle:$('#recordingToggle'),chapter:$('#chapterSelect'),recordingStatus:$('#recordingStatus'),download:$('#downloadTrack')};
-let selected=null,pages=[],pageStarts=[],totalWords=0,chapterWords=[],page=0,words=[],phrases=[],wordToPhrase=[],activePhrase=-1,playing=false,playbackId=0,loadId=0,boundaryTimer=null,activeUtterance=null,sections=[],syncOffsetWords=0;
+const els = {grid:$('#bookGrid'),template:$('#bookTemplate'),reader:$('#reader'),area:$('#readingArea'),title:$('#readerTitle'),author:$('#readerAuthor'),meta:$('#readerMeta'),cover:$('#readerCover'),link:$('#gutenbergLink'),audio:$('#librivoxLink'),voice:$('#voiceSelect'),rate:$('#rateSelect'),play:$('#playButton'),playLabel:$('#playLabel'),status:$('#statusText'),progress:$('#progressBar'),pageCount:$('#pageCount'),prev:$('#prevPage'),next:$('#nextPage'),sourceSwitch:$('#sourceSwitch'),recordingMode:$('#recordingMode'),browserMode:$('#browserMode'),recordingPanel:$('#recordingPanel'),browserControls:$('#browserControls'),recording:$('#recording'),recordingToggle:$('#recordingToggle'),chapter:$('#chapterSelect'),recordingStatus:$('#recordingStatus'),download:$('#downloadTrack'),followNote:$('#followNote')};
+let selected=null,pages=[],pageStarts=[],totalWords=0,chapterWords=[],page=0,words=[],phrases=[],wordToPhrase=[],activePhrase=-1,playing=false,playbackId=0,loadId=0,boundaryTimer=null,activeUtterance=null,sections=[],syncOffsetWords=0,syncData=null;
 const coverUrl = id => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
 function setCover(img,id){img.src=coverUrl(id);img.onerror=()=>{img.style.display='none'};img.style.display='block'}
 function render(filter='all',query=''){
@@ -54,7 +54,8 @@ function paginate(text){
   return result;
 }
 async function openBook(book){
-  const request=++loadId;stopAll();selected=book;pages=[];pageStarts=[];totalWords=0;chapterWords=[];page=0;sections=[];syncOffsetWords=0;
+  const request=++loadId;stopAll();selected=book;pages=[];pageStarts=[];totalWords=0;chapterWords=[];page=0;sections=[];syncOffsetWords=0;syncData=null;
+  els.followNote.textContent=book.id===11?'앨리스는 같은 녹음의 시간 표시 자막에 맞춰 구절을 따라갑니다. 어긋나면 듣는 구절을 누르세요. 스페이스바로 일시정지할 수 있습니다.':'예상 구절이 녹음에 맞춰 움직입니다. 위치가 어긋나면 지금 듣는 원문을 누르세요. 스페이스바로 재생·일시정지할 수 있습니다.';
   els.reader.classList.add('open');els.reader.setAttribute('aria-hidden','false');els.reader.scrollTop=0;
   els.title.textContent=book.title;els.author.textContent=book.author;els.meta.textContent=`${book.score} · Project Gutenberg #${book.id}`;
   setCover(els.cover,book.id);
@@ -64,6 +65,7 @@ async function openBook(book){
   els.sourceSwitch.hidden=!librivoxIds.has(book.id);
   setMode(librivoxIds.has(book.id)?'recording':'browser');
   if(librivoxIds.has(book.id))loadRecording(book,request);
+  if(book.id===11)loadSync(request);
   els.area.innerHTML='<p class="loading">원문을 불러오는 중…</p>';els.status.textContent='Project Gutenberg에서 원문을 가져오는 중';updateNav();
   try{
     let response=await fetch(`/books/${book.id}.txt`);
@@ -80,6 +82,20 @@ async function openBook(book){
     els.area.innerHTML='<p class="loading">원문 연결에 실패했습니다. 잠시 뒤 다시 시도해 주세요. <button type="button" id="retryBook">다시 불러오기</button></p>';
     $('#retryBook').addEventListener('click',()=>openBook(book));
     els.status.textContent='원문 연결 오류';
+  }
+}
+async function loadSync(request){
+  try{
+    const response=await fetch('/sync/11.json');
+    if(!response.ok)throw Error('Sync unavailable');
+    const data=await response.json();
+    if(request!==loadId)return;
+    if(data.bookId!==11||data.librivoxId!==16702||data.chapters?.length!==12)throw Error('Sync mismatch');
+    syncData=data;
+    followRecording();
+  }catch{
+    if(request!==loadId)return;
+    els.followNote.textContent='앨리스 시간표를 불러오지 못했습니다. 원문을 누르거나 잠시 뒤 다시 열어 주세요.';
   }
 }
 function findChapters(body){
@@ -131,6 +147,7 @@ async function loadRecording(book,request){
 function chooseTrack(){
   const section=sections[Number(els.chapter.value)];
   if(!section)return;
+  syncOffsetWords=0;
   els.recording.pause();els.recording.dataset.fallbackTried='';els.recording.src=section.mp3;els.recording.load();
   updateRecordingToggle();
   els.download.href=section.mp3;els.download.hidden=false;
@@ -153,6 +170,17 @@ function estimatedWord(){
   if(!sections.length||!totalWords)return null;
   const track=els.chapter.selectedIndex;
   if(track<0)return null;
+  if(selected?.id===11){
+    const chapter=syncData?.chapters[track];
+    if(!chapter||!chapter.anchors?.length)return null;
+    const anchors=chapter.anchors,time=els.recording.currentTime||0;
+    if(time<anchors[0][0])return chapter.start;
+    if(time>=anchors.at(-1)[0])return anchors.at(-1)[1];
+    let low=0,high=anchors.length-1;
+    while(low<high){const middle=Math.ceil((low+high)/2);if(anchors[middle][0]<=time)low=middle;else high=middle-1}
+    const [fromTime,fromWord]=anchors[low],[toTime,toWord]=anchors[low+1];
+    return Math.round(fromWord+(toWord-fromWord)*(time-fromTime)/(toTime-fromTime));
+  }
   const aligned=chapterWords.length===sections.length&&sections.every((section,index)=>
     section.number===chapterWords[index][0]&&new RegExp(`^Chapter\\s+0*${section.number}\\b`,'i').test(section.title));
   const chapter=aligned?chapterWords[track]:null;
