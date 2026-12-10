@@ -80,7 +80,7 @@ function updateNav(){
 }
 function showPage(index){
   stopReading();page=index;setText(pages[page]);updateNav();
-  els.area.scrollIntoView({block:'start'});
+  els.reader.scrollTop=0;
 }
 function setText(text){
   els.area.innerHTML='';words=[];phrases=[];wordToPhrase=[];
