@@ -53,6 +53,20 @@ function paginate(text){
   if(current.trim())result.push(current.trim());
   return result;
 }
+async function fetchBookText(id){
+  const sources=[`/books/${id}.txt`,`/books/${id}.txt?refresh=${Date.now()}`,`/api/book?id=${id}`];
+  let lastError='';
+  for(const source of sources){
+    try{
+      const response=await fetch(source,source.includes('refresh=')?{cache:'no-store'}:{});
+      if(!response.ok){lastError=`서버 응답 ${response.status}`;continue}
+      const body=cleanText(await response.text());
+      if(body.length>100)return body;
+      lastError='원문 파일이 비어 있음';
+    }catch(error){lastError=error?.message||'네트워크 오류'}
+  }
+  throw Error(lastError||'원문을 가져오지 못함');
+}
 async function openBook(book){
   const request=++loadId;stopAll();selected=book;pages=[];pageStarts=[];totalWords=0;chapterWords=[];page=0;sections=[];syncOffsetWords=0;syncData=null;
   els.followNote.textContent=book.id===11?'앨리스는 같은 녹음의 시간 표시 자막에 맞춰 구절을 따라갑니다. 어긋나면 듣는 구절을 누르세요. 스페이스바로 일시정지할 수 있습니다.':'예상 구절이 녹음에 맞춰 움직입니다. 위치가 어긋나면 지금 듣는 원문을 누르세요. 스페이스바로 재생·일시정지할 수 있습니다.';
@@ -68,20 +82,17 @@ async function openBook(book){
   if(book.id===11)loadSync(request);
   els.area.innerHTML='<p class="loading">원문을 불러오는 중…</p>';els.status.textContent='Project Gutenberg에서 원문을 가져오는 중';updateNav();
   try{
-    let response=await fetch(`/books/${book.id}.txt`);
-    if(!response.ok)response=await fetch(`/api/book?id=${book.id}`);
-    if(!response.ok)throw Error('Gutenberg unavailable');
-    const body=cleanText(await response.text());
+    const body=await fetchBookText(book.id);
     if(request!==loadId)return;
     pages=paginate(body);if(!pages.length)throw Error('Empty text');
     pageStarts=pages.map(part=>{const start=totalWords;totalWords+=(part.match(/\S+/g)||[]).length;return start});
     chapterWords=findChapters(body);
     showPage(0);followRecording();els.status.textContent='브라우저 낭독을 재생하면 구절이 따라 움직입니다';
-  }catch{
+  }catch(error){
     if(request!==loadId)return;
-    els.area.innerHTML='<p class="loading">원문 연결에 실패했습니다. 잠시 뒤 다시 시도해 주세요. <button type="button" id="retryBook">다시 불러오기</button></p>';
+    els.area.innerHTML='<p class="loading">원문을 열지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요. <button type="button" id="retryBook">다시 불러오기</button></p>';
     $('#retryBook').addEventListener('click',()=>openBook(book));
-    els.status.textContent='원문 연결 오류';
+    els.status.textContent=`원문 오류: ${error?.message||'원인 미확인'}`;
   }
 }
 async function loadSync(request){
