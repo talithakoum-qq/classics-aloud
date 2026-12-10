@@ -66,7 +66,8 @@ async function openBook(book){
   if(librivoxIds.has(book.id))loadRecording(book,request);
   els.area.innerHTML='<p class="loading">원문을 불러오는 중…</p>';els.status.textContent='Project Gutenberg에서 원문을 가져오는 중';updateNav();
   try{
-    const response=await fetch(`/api/book?id=${book.id}`);
+    let response=await fetch(`/books/${book.id}.txt`);
+    if(!response.ok)response=await fetch(`/api/book?id=${book.id}`);
     if(!response.ok)throw Error('Gutenberg unavailable');
     const body=cleanText(await response.text());
     if(request!==loadId)return;
