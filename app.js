@@ -129,7 +129,7 @@ async function loadRecording(book,request){
 function chooseTrack(){
   const section=sections[Number(els.chapter.value)];
   if(!section)return;
-  els.recording.pause();els.recording.src=section.mp3;els.recording.load();
+  els.recording.pause();els.recording.dataset.fallbackTried='';els.recording.src=section.mp3;els.recording.load();
   updateRecordingToggle();
   els.download.href=section.mp3;els.download.hidden=false;
   els.recordingStatus.textContent=Number(section.seconds)<60?`${section.title} · 녹음이 1분 미만이라 원문과 맞지 않을 수 있습니다`:`${section.title} · LibriVox 원본 MP3`;
@@ -304,7 +304,19 @@ els.area.addEventListener('click',event=>{
 });
 els.recording.addEventListener('error',()=>{
   updateRecordingToggle();
-  if(els.recording.src)els.recordingStatus.textContent='MP3 재생에 실패했습니다. LibriVox 링크에서 들어 주세요.';
+  if(!els.recording.src)return;
+  const current=els.recording.currentSrc||els.recording.src;
+  if(!els.recording.dataset.fallbackTried&&/_64kb\.mp3(?:$|\?)/i.test(current)){
+    els.recording.dataset.fallbackTried='1';
+    const backup=current.replace(/_64kb\.mp3/i,'_128kb.mp3');
+    els.recording.src=backup;els.download.href=backup;els.recording.load();
+    els.recordingStatus.textContent='다른 음질의 MP3로 다시 연결하는 중…';
+    els.recording.play().catch(()=>{
+      if(els.recordingStatus.textContent.includes('다시 연결하는 중'))els.recordingStatus.textContent='다시 연결했습니다. 재생 버튼을 눌러 주세요.';
+    });
+    return;
+  }
+  els.recordingStatus.textContent='MP3 재생에 실패했습니다. LibriVox 링크에서 들어 주세요.';
 });
 els.recording.addEventListener('ended',()=>{
   if(els.chapter.selectedIndex<sections.length-1){
