@@ -182,13 +182,17 @@ function followRecording(){
 }
 function setText(text){
   els.area.innerHTML='';words=[];phrases=[];wordToPhrase=[];
+  const lineBreakAfter=new Set();
   for(const token of text.match(/\S+|\s+/g)||[]){
-    if(/^\s+$/.test(token)){els.area.append(document.createTextNode(token));continue}
+    if(/^\s+$/.test(token)){
+      if(token.includes('\n')&&words.length)lineBreakAfter.add(words.length-1);
+      els.area.append(document.createTextNode(token));continue;
+    }
     const span=document.createElement('span');span.className='word';span.textContent=token;els.area.append(span);words.push(span);
   }
   let start=0;
   words.forEach((word,index)=>{
-    if(/[,;:.!?][”’"')\]]*$/.test(word.textContent)||index-start>=3||index===words.length-1){
+    if(lineBreakAfter.has(index)||/[,;:.!?][”’"')\]]*$/.test(word.textContent)||index-start>=3||index===words.length-1){
       const phraseIndex=phrases.length;phrases.push({start,end:index});
       for(let i=start;i<=index;i++)wordToPhrase[i]=phraseIndex;
       start=index+1;
