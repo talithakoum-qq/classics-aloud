@@ -25,6 +25,7 @@
 .word.active{background:#c8dc76;box-shadow:0 0 0 2px #c8dc76;border-radius:2px}
 .recording-follow .word{cursor:pointer}
 .source-note{line-height:1.6;padding-bottom:18px}
+.loading button{margin-left:8px;padding:8px 12px;border:0;border-radius:4px;background:#172234;color:#fff;font:600 12px Inter,sans-serif;cursor:pointer}
 [hidden]{display:none!important}
 .source-switch{max-width:920px;margin:0 auto 8px;display:flex;gap:6px}
 .source-switch button{border:1px solid #cfc5b9;background:transparent;color:#455361;padding:9px 13px;font:600 12px Inter,sans-serif;cursor:pointer}

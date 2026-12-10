@@ -76,7 +76,8 @@ async function openBook(book){
     showPage(0);followRecording();els.status.textContent='브라우저 낭독을 재생하면 구절이 따라 움직입니다';
   }catch{
     if(request!==loadId)return;
-    els.area.textContent='원문을 불러오지 못했습니다. 위의 GUTENBERG 링크에서 읽어 주세요.';
+    els.area.innerHTML='<p class="loading">원문 연결에 실패했습니다. 잠시 뒤 다시 시도해 주세요. <button type="button" id="retryBook">다시 불러오기</button></p>';
+    $('#retryBook').addEventListener('click',()=>openBook(book));
     els.status.textContent='원문 연결 오류';
   }
 }
