@@ -17,7 +17,7 @@ const books = [
 const librivoxIds=new Set([11,1661,17396,55,1232,1497,1404,829,996,1524,8800,34901]);
 const $ = selector => document.querySelector(selector);
 const els = {grid:$('#bookGrid'),template:$('#bookTemplate'),reader:$('#reader'),area:$('#readingArea'),title:$('#readerTitle'),author:$('#readerAuthor'),meta:$('#readerMeta'),cover:$('#readerCover'),link:$('#gutenbergLink'),audio:$('#librivoxLink'),voice:$('#voiceSelect'),rate:$('#rateSelect'),play:$('#playButton'),playLabel:$('#playLabel'),status:$('#statusText'),progress:$('#progressBar'),pageCount:$('#pageCount'),prev:$('#prevPage'),next:$('#nextPage'),sourceSwitch:$('#sourceSwitch'),recordingMode:$('#recordingMode'),browserMode:$('#browserMode'),recordingPanel:$('#recordingPanel'),browserControls:$('#browserControls'),recording:$('#recording'),chapter:$('#chapterSelect'),recordingStatus:$('#recordingStatus'),download:$('#downloadTrack')};
-let selected=null,pages=[],page=0,words=[],phrases=[],wordToPhrase=[],activePhrase=-1,playing=false,playbackId=0,loadId=0,boundaryTimer=null,activeUtterance=null,sections=[];
+let selected=null,pages=[],pageStarts=[],totalWords=0,page=0,words=[],phrases=[],wordToPhrase=[],activePhrase=-1,playing=false,playbackId=0,loadId=0,boundaryTimer=null,activeUtterance=null,sections=[],syncOffsetWords=0;
 const coverUrl = id => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
 function setCover(img,id){img.src=coverUrl(id);img.onerror=()=>{img.style.display='none'};img.style.display='block'}
 function render(filter='all',query=''){
@@ -54,7 +54,7 @@ function paginate(text){
   return result;
 }
 async function openBook(book){
-  const request=++loadId;stopAll();selected=book;pages=[];page=0;sections=[];
+  const request=++loadId;stopAll();selected=book;pages=[];pageStarts=[];totalWords=0;page=0;sections=[];syncOffsetWords=0;
   els.reader.classList.add('open');els.reader.setAttribute('aria-hidden','false');els.reader.scrollTop=0;
   els.title.textContent=book.title;els.author.textContent=book.author;els.meta.textContent=`${book.score} · Project Gutenberg #${book.id}`;
   setCover(els.cover,book.id);
@@ -71,7 +71,8 @@ async function openBook(book){
     const body=cleanText(await response.text());
     if(request!==loadId)return;
     pages=paginate(body);if(!pages.length)throw Error('Empty text');
-    showPage(0);els.status.textContent='브라우저 낭독을 재생하면 구절이 따라 움직입니다';
+    pageStarts=pages.map(part=>{const start=totalWords;totalWords+=(part.match(/\S+/g)||[]).length;return start});
+    showPage(0);followRecording();els.status.textContent='브라우저 낭독을 재생하면 구절이 따라 움직입니다';
   }catch{
     if(request!==loadId)return;
     els.area.textContent='원문을 불러오지 못했습니다. 위의 GUTENBERG 링크에서 읽어 주세요.';
@@ -84,8 +85,9 @@ function setMode(mode){
   els.browserControls.hidden=!!recording;
   els.recordingMode.classList.toggle('selected',!!recording);
   els.browserMode.classList.toggle('selected',!recording);
-  if(recording)stopReading();
-  else {els.recording.pause();els.progress.style.width='0%'}
+  els.reader.classList.toggle('recording-follow',!!recording);
+  if(recording){stopReading();followRecording()}
+  else {els.recording.pause();highlight(-1);els.progress.style.width='0%'}
 }
 async function loadRecording(book,request){
   els.recordingStatus.textContent='LibriVox 녹음 목록을 불러오는 중…';
@@ -103,7 +105,7 @@ async function loadRecording(book,request){
       option.textContent=`${String(section.number).padStart(2,'0')} · ${section.title}${section.reader?' — '+section.reader:''}`;
       els.chapter.append(option);
     });
-    chooseTrack();
+    chooseTrack();followRecording();
   }catch{
     if(request!==loadId)return;
     els.recordingStatus.textContent='녹음을 불러오지 못했습니다. LibriVox 링크에서 들어 주세요.';
@@ -117,6 +119,7 @@ function chooseTrack(){
   els.download.href=section.mp3;els.download.hidden=false;
   els.recordingStatus.textContent=`${section.title} · LibriVox 원본 MP3`;
   els.progress.style.width='0%';
+  followRecording();
 }
 function stopAll(){
   stopReading();els.recording.pause();els.recording.removeAttribute('src');els.recording.load();
@@ -128,6 +131,26 @@ function updateNav(){
 function showPage(index){
   stopReading();page=index;setText(pages[page]);updateNav();
   els.reader.scrollTop=0;
+}
+function estimatedWord(){
+  if(!sections.length||!totalWords)return null;
+  const totalSeconds=sections.reduce((sum,section)=>sum+Number(section.seconds||0),0);
+  if(totalSeconds<=0)return null;
+  const track=els.chapter.selectedIndex;
+  if(track<0)return null;
+  const before=sections.slice(0,track).reduce((sum,section)=>sum+Number(section.seconds||0),0);
+  const elapsed=before+Math.max(0,els.recording.currentTime||0);
+  return Math.min(totalWords-1,Math.max(0,Math.floor(elapsed/totalSeconds*totalWords)));
+}
+function followRecording(){
+  if(els.recordingPanel.hidden||!pages.length)return;
+  const estimate=estimatedWord();if(estimate===null)return;
+  const target=Math.min(totalWords-1,Math.max(0,estimate+syncOffsetWords));
+  let low=0,high=pageStarts.length-1;
+  while(low<high){const middle=Math.ceil((low+high)/2);if(pageStarts[middle]<=target)low=middle;else high=middle-1}
+  if(page!==low)showPage(low);
+  highlight(target-pageStarts[low]);
+  if(els.recording.duration>0)els.progress.style.width=`${els.recording.currentTime/els.recording.duration*100}%`;
 }
 function setText(text){
   els.area.innerHTML='';words=[];phrases=[];wordToPhrase=[];
@@ -214,8 +237,16 @@ els.play.addEventListener('click',speak);
 els.recordingMode.addEventListener('click',()=>setMode('recording'));
 els.browserMode.addEventListener('click',()=>setMode('browser'));
 els.chapter.addEventListener('change',chooseTrack);
-els.recording.addEventListener('timeupdate',()=>{
-  if(els.recording.duration>0&&els.browserControls.hidden)els.progress.style.width=`${els.recording.currentTime/els.recording.duration*100}%`;
+els.recording.addEventListener('timeupdate',followRecording);
+els.recording.addEventListener('seeked',followRecording);
+els.recording.addEventListener('loadedmetadata',followRecording);
+els.area.addEventListener('click',event=>{
+  if(els.recordingPanel.hidden||!pages.length)return;
+  const word=event.target.closest?.('.word');if(!word||!els.area.contains(word))return;
+  const estimate=estimatedWord();if(estimate===null)return;
+  syncOffsetWords=pageStarts[page]+words.indexOf(word)-estimate;
+  followRecording();
+  els.recordingStatus.textContent='예상 위치를 맞췄습니다 · 어긋나면 현재 구절을 다시 누르세요';
 });
 els.recording.addEventListener('error',()=>{if(els.recording.src)els.recordingStatus.textContent='MP3 재생에 실패했습니다. LibriVox 링크에서 들어 주세요.'});
 els.recording.addEventListener('ended',()=>{
@@ -223,8 +254,12 @@ els.recording.addEventListener('ended',()=>{
     els.chapter.selectedIndex++;chooseTrack();els.recording.play().catch(()=>{els.recordingStatus.textContent='다음 장을 재생 버튼으로 시작해 주세요.'});
   }
 });
-els.prev.addEventListener('click',()=>{if(page>0)showPage(page-1)});
-els.next.addEventListener('click',()=>{if(page<pages.length-1)showPage(page+1)});
+function goToPage(index){
+  showPage(index);
+  if(!els.recordingPanel.hidden){const estimate=estimatedWord();if(estimate!==null){syncOffsetWords=pageStarts[page]-estimate;followRecording()}}
+}
+els.prev.addEventListener('click',()=>{if(page>0)goToPage(page-1)});
+els.next.addEventListener('click',()=>{if(page<pages.length-1)goToPage(page+1)});
 $('#search').addEventListener('input',event=>render($('.filter.active').dataset.filter,event.target.value));
 document.querySelectorAll('.filter').forEach(button=>button.addEventListener('click',()=>{
   $('.filter.active').classList.remove('active');button.classList.add('active');render(button.dataset.filter,$('#search').value);

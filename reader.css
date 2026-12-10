@@ -19,6 +19,7 @@
 .page-nav button:disabled{opacity:.3;cursor:default}
 .reading-area{margin:18px auto 24px;max-width:920px;min-height:50vh;white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(20px,2.5vw,25px);line-height:1.7;scroll-margin-top:144px}
 .word.active{background:#c8dc76;box-shadow:0 0 0 2px #c8dc76;border-radius:2px}
+.recording-follow .word{cursor:pointer}
 .source-note{line-height:1.6;padding-bottom:18px}
 [hidden]{display:none!important}
 .source-switch{max-width:920px;margin:0 auto 8px;display:flex;gap:6px}
@@ -28,6 +29,7 @@
 .recording-panel label{font:11px 'DM Mono',monospace;letter-spacing:.04em;color:#c5cbd2}
 .recording-panel select{background:#263449;color:#fff;border:1px solid #556276;padding:8px;min-width:0;font:12px Inter,sans-serif}
 .recording-panel audio{width:100%;grid-column:1/-1;min-height:42px}
+.follow-note{grid-column:1/-1;margin:0;color:#e2eabf;font:12px Inter,sans-serif;line-height:1.5}
 .recording-foot{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;color:#c5cbd2;font:11px Inter,sans-serif}
 .recording-foot a{color:#c8dc76;text-decoration:none;white-space:nowrap}
 .source-switch+.recording-panel+.reader-controls{margin-top:0}

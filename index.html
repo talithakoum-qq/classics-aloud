@@ -44,10 +44,11 @@
     <aside class="reader" id="reader" aria-hidden="true">
       <div class="reader-top"><button class="icon-btn" id="closeReader" aria-label="서재로 돌아가기">←</button><span>NOW READING</span><a id="gutenbergLink" target="_blank" rel="noreferrer">GUTENBERG ↗</a></div>
       <div class="reader-book"><div class="reader-cover"><img id="readerCover" alt="" /></div><div><p id="readerAuthor"></p><h2 id="readerTitle"></h2><p class="reader-meta" id="readerMeta"></p><a id="librivoxLink" target="_blank" rel="noopener noreferrer">LibriVox 낭독 듣기 ↗</a></div></div>
-      <div class="source-switch" id="sourceSwitch"><button id="recordingMode" class="selected" type="button">사람 목소리 · LibriVox</button><button id="browserMode" type="button">구절 강조 · 브라우저 음성</button></div>
+      <div class="source-switch" id="sourceSwitch"><button id="recordingMode" class="selected" type="button">사람 목소리 · LibriVox</button><button id="browserMode" type="button">브라우저 음성</button></div>
       <div class="recording-panel" id="recordingPanel" hidden>
         <label for="chapterSelect">녹음 장</label><select id="chapterSelect" aria-label="LibriVox 녹음 장"></select>
         <audio id="recording" controls preload="none" aria-label="LibriVox 낭독"></audio>
+        <p class="follow-note">예상 구절이 녹음에 맞춰 움직입니다. 위치가 어긋나면 지금 듣는 원문을 누르세요.</p>
         <div class="recording-foot"><span id="recordingStatus">녹음을 불러오는 중…</span><a id="downloadTrack" target="_blank" rel="noopener noreferrer" hidden>현재 장 MP3 받기 ↗</a></div>
       </div>
       <div class="reader-controls" id="browserControls">
@@ -59,7 +60,7 @@
       <div class="progress"><div id="progressBar"></div></div>
       <nav class="page-nav" aria-label="원문 페이지"><button id="prevPage">← 이전 페이지</button><span id="pageCount">1 / 1</span><button id="nextPage">다음 페이지 →</button></nav>
       <article class="reading-area" id="readingArea" aria-live="polite"></article>
-      <p class="source-note">원문: Project Gutenberg · 사람 목소리: LibriVox. 두 판본의 문구와 시작 위치가 다를 수 있습니다. LibriVox 녹음에는 구절별 시간 정보가 없어 정확한 색 강조는 브라우저 낭독 모드에서만 작동합니다.</p>
+      <p class="source-note">원문: Project Gutenberg · 사람 목소리: LibriVox. 녹음에는 구절별 시간 정보가 없어 강조는 예상 위치입니다. 두 판본의 문구와 시작 위치가 다를 수 있습니다.</p>
     </aside>
 
     <template id="bookTemplate"><article class="book-card"><div class="book-index"></div><div class="cover"><img class="cover-image" alt="" loading="lazy" /><span class="cover-initial"></span><span class="level-badge"></span></div><div class="book-info"><p class="author"></p><h3></h3><p class="desc"></p><button class="open-book">원문 열기 <span>→</span></button></div></article></template>
