@@ -9,7 +9,7 @@ module.exports = async function handler(request, response) {
     if (!source.ok) return response.status(502).send('Gutenberg text unavailable');
     response.setHeader('Content-Type', 'text/plain; charset=utf-8');
     response.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
-    return response.status(200).send((await source.text()).slice(0, 120000));
+    return response.status(200).send(await source.text());
   } catch {
     return response.status(502).send('Gutenberg text unavailable');
   }

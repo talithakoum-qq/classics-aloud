@@ -1,6 +1,6 @@
 # Classics, aloud
 
-A zero-build static reader for public-domain Project Gutenberg texts. It orders selected books from approachable English through philosophy and drama, loads the source text directly from Gutenberg, and uses the browser's built-in Speech Synthesis voices with word-boundary highlighting.
+A zero-build paged reader for public-domain Project Gutenberg texts. It orders selected books by reading difficulty, displays Gutenberg cover art and complete text, and highlights short phrases during browser Speech Synthesis playback. Verified LibriVox recordings are linked for human narration; these recordings have no phrase timestamps, so synchronized highlighting is available only for browser voices.
 
 ## Deploy
 
