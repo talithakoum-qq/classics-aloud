@@ -14,9 +14,10 @@ const books = [
   {title:"The Divine Comedy",author:"Dante Alighieri",level:"advanced",score:"Advanced · poetry",id:8800,blurb:"Henry Wadsworth Longfellow's English translation of the epic."},
   {title:"On Liberty",author:"John Stuart Mill",level:"advanced",score:"Advanced · philosophy",id:34901,blurb:"A precise defense of individuality, dissent, and free expression."}
 ];
+const librivoxIds=new Set([11,1661,17396,55,1232,1497,1404,829,996,1524,8800,34901]);
 const $ = selector => document.querySelector(selector);
-const els = {grid:$('#bookGrid'),template:$('#bookTemplate'),reader:$('#reader'),area:$('#readingArea'),title:$('#readerTitle'),author:$('#readerAuthor'),meta:$('#readerMeta'),cover:$('#readerCover'),link:$('#gutenbergLink'),audio:$('#librivoxLink'),voice:$('#voiceSelect'),rate:$('#rateSelect'),play:$('#playButton'),playLabel:$('#playLabel'),status:$('#statusText'),progress:$('#progressBar'),pageCount:$('#pageCount'),prev:$('#prevPage'),next:$('#nextPage')};
-let pages=[], page=0, words=[], phrases=[], wordToPhrase=[], activePhrase=-1, playing=false, playbackId=0, loadId=0;
+const els = {grid:$('#bookGrid'),template:$('#bookTemplate'),reader:$('#reader'),area:$('#readingArea'),title:$('#readerTitle'),author:$('#readerAuthor'),meta:$('#readerMeta'),cover:$('#readerCover'),link:$('#gutenbergLink'),audio:$('#librivoxLink'),voice:$('#voiceSelect'),rate:$('#rateSelect'),play:$('#playButton'),playLabel:$('#playLabel'),status:$('#statusText'),progress:$('#progressBar'),pageCount:$('#pageCount'),prev:$('#prevPage'),next:$('#nextPage'),sourceSwitch:$('#sourceSwitch'),recordingMode:$('#recordingMode'),browserMode:$('#browserMode'),recordingPanel:$('#recordingPanel'),browserControls:$('#browserControls'),recording:$('#recording'),chapter:$('#chapterSelect'),recordingStatus:$('#recordingStatus'),download:$('#downloadTrack')};
+let selected=null,pages=[],page=0,words=[],phrases=[],wordToPhrase=[],activePhrase=-1,playing=false,playbackId=0,loadId=0,boundaryTimer=null,activeUtterance=null,sections=[];
 const coverUrl = id => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
 function setCover(img,id){img.src=coverUrl(id);img.onerror=()=>{img.style.display='none'};img.style.display='block'}
 function render(filter='all',query=''){
@@ -53,13 +54,16 @@ function paginate(text){
   return result;
 }
 async function openBook(book){
-  const request=++loadId;stopReading();pages=[];page=0;
+  const request=++loadId;stopAll();selected=book;pages=[];page=0;sections=[];
   els.reader.classList.add('open');els.reader.setAttribute('aria-hidden','false');els.reader.scrollTop=0;
   els.title.textContent=book.title;els.author.textContent=book.author;els.meta.textContent=`${book.score} · Project Gutenberg #${book.id}`;
   setCover(els.cover,book.id);
   els.link.href=`https://www.gutenberg.org/ebooks/${book.id}`;
   els.audio.href=book.audio||`https://librivox.org/search?title=${encodeURIComponent(book.title)}`;
   els.audio.textContent=book.audio?'LibriVox 낭독 듣기 ↗':'LibriVox에서 녹음 찾기 ↗';
+  els.sourceSwitch.hidden=!librivoxIds.has(book.id);
+  setMode(librivoxIds.has(book.id)?'recording':'browser');
+  if(librivoxIds.has(book.id))loadRecording(book,request);
   els.area.innerHTML='<p class="loading">원문을 불러오는 중…</p>';els.status.textContent='Project Gutenberg에서 원문을 가져오는 중';updateNav();
   try{
     const response=await fetch(`/api/book?id=${book.id}`);
@@ -67,12 +71,55 @@ async function openBook(book){
     const body=cleanText(await response.text());
     if(request!==loadId)return;
     pages=paginate(body);if(!pages.length)throw Error('Empty text');
-    showPage(0);els.status.textContent='재생하면 짧은 구절을 강조합니다';
+    showPage(0);els.status.textContent='브라우저 낭독을 재생하면 구절이 따라 움직입니다';
   }catch{
     if(request!==loadId)return;
     els.area.textContent='원문을 불러오지 못했습니다. 위의 GUTENBERG 링크에서 읽어 주세요.';
     els.status.textContent='원문 연결 오류';
   }
+}
+function setMode(mode){
+  const recording=mode==='recording'&&selected&&librivoxIds.has(selected.id);
+  els.recordingPanel.hidden=!recording;
+  els.browserControls.hidden=!!recording;
+  els.recordingMode.classList.toggle('selected',!!recording);
+  els.browserMode.classList.toggle('selected',!recording);
+  if(recording)stopReading();
+  else {els.recording.pause();els.progress.style.width='0%'}
+}
+async function loadRecording(book,request){
+  els.recordingStatus.textContent='LibriVox 녹음 목록을 불러오는 중…';
+  els.chapter.innerHTML='';els.download.hidden=true;
+  try{
+    const response=await fetch(`/api/audio?id=${book.id}`);
+    if(!response.ok)throw Error('Audio unavailable');
+    const data=await response.json();
+    if(request!==loadId)return;
+    sections=data.sections;
+    els.audio.href=data.source||book.audio;
+    els.chapter.innerHTML='';
+    sections.forEach((section,index)=>{
+      const option=document.createElement('option');option.value=index;
+      option.textContent=`${String(section.number).padStart(2,'0')} · ${section.title}${section.reader?' — '+section.reader:''}`;
+      els.chapter.append(option);
+    });
+    chooseTrack();
+  }catch{
+    if(request!==loadId)return;
+    els.recordingStatus.textContent='녹음을 불러오지 못했습니다. LibriVox 링크에서 들어 주세요.';
+    setMode('browser');
+  }
+}
+function chooseTrack(){
+  const section=sections[Number(els.chapter.value)];
+  if(!section)return;
+  els.recording.pause();els.recording.src=section.mp3;els.recording.load();
+  els.download.href=section.mp3;els.download.hidden=false;
+  els.recordingStatus.textContent=`${section.title} · LibriVox 원본 MP3`;
+  els.progress.style.width='0%';
+}
+function stopAll(){
+  stopReading();els.recording.pause();els.recording.removeAttribute('src');els.recording.load();
 }
 function updateNav(){
   els.pageCount.textContent=pages.length?`${page+1} / ${pages.length}`:'—';
@@ -108,7 +155,8 @@ function populateVoices(){
 }
 populateVoices();speechSynthesis.onvoiceschanged=populateVoices;
 function stopReading(){
-  playbackId++;playing=false;speechSynthesis.cancel();els.play.textContent='▶';els.playLabel.textContent='준비됨';highlight(-1);
+  playbackId++;playing=false;clearInterval(boundaryTimer);boundaryTimer=null;activeUtterance=null;
+  speechSynthesis.cancel();els.play.textContent='▶';els.playLabel.textContent='준비됨';highlight(-1);
 }
 function speak(){
   if(!words.length)return;
@@ -123,14 +171,28 @@ function speak(){
       playing=false;els.play.textContent='▶';els.playLabel.textContent='페이지 완료';highlight(-1);return;
     }
     const end=Math.min(start+60,words.length),part=words.slice(start,end).map(w=>w.textContent).join(' ');
-    const utterance=new SpeechSynthesisUtterance(part);utterance.voice=voice;utterance.lang=voice?.lang||'en-US';utterance.rate=rate;
-    utterance.onstart=()=>{if(current===playbackId)highlight(start)};
+    const utterance=new SpeechSynthesisUtterance(part);activeUtterance=utterance;
+    utterance.voice=voice;utterance.lang=voice?.lang||'en-US';utterance.rate=rate;
+    let lastBoundaryAt=0,lastBoundaryIndex=start;
+    utterance.onstart=()=>{
+      if(current!==playbackId)return;
+      highlight(start);lastBoundaryAt=performance.now();
+      clearInterval(boundaryTimer);
+      boundaryTimer=setInterval(()=>{
+        if(current!==playbackId)return;
+        const lag=performance.now()-lastBoundaryAt;
+        if(lag<650)return;
+        const estimate=Math.min(end-1,lastBoundaryIndex+Math.floor((lag-650)/1000*2.7*rate)+1);
+        highlight(estimate);
+      },200);
+    };
     utterance.onboundary=e=>{
       if(current!==playbackId)return;
       const before=part.slice(0,e.charIndex).trim();
-      highlight(Math.min(start+(before?before.split(/\s+/).length:0),end-1));
+      lastBoundaryIndex=Math.min(start+(before?before.split(/\s+/).length:0),end-1);
+      lastBoundaryAt=performance.now();highlight(lastBoundaryIndex);
     };
-    utterance.onend=()=>speakPart(end);
+    utterance.onend=()=>{clearInterval(boundaryTimer);boundaryTimer=null;if(current===playbackId)speakPart(end)};
     utterance.onerror=()=>{if(current===playbackId){stopReading();els.status.textContent='음성 재생에 실패했습니다. 다른 목소리를 선택해 주세요.'}};
     speechSynthesis.speak(utterance);
   }
@@ -147,8 +209,20 @@ function highlight(index){
     els.progress.style.width=`${((current.end+1)/words.length)*100}%`;
   }
 }
-$('#closeReader').addEventListener('click',()=>{loadId++;stopReading();els.reader.classList.remove('open');els.reader.setAttribute('aria-hidden','true')});
+$('#closeReader').addEventListener('click',()=>{loadId++;stopAll();els.reader.classList.remove('open');els.reader.setAttribute('aria-hidden','true')});
 els.play.addEventListener('click',speak);
+els.recordingMode.addEventListener('click',()=>setMode('recording'));
+els.browserMode.addEventListener('click',()=>setMode('browser'));
+els.chapter.addEventListener('change',chooseTrack);
+els.recording.addEventListener('timeupdate',()=>{
+  if(els.recording.duration>0&&els.browserControls.hidden)els.progress.style.width=`${els.recording.currentTime/els.recording.duration*100}%`;
+});
+els.recording.addEventListener('error',()=>{if(els.recording.src)els.recordingStatus.textContent='MP3 재생에 실패했습니다. LibriVox 링크에서 들어 주세요.'});
+els.recording.addEventListener('ended',()=>{
+  if(els.chapter.selectedIndex<sections.length-1){
+    els.chapter.selectedIndex++;chooseTrack();els.recording.play().catch(()=>{els.recordingStatus.textContent='다음 장을 재생 버튼으로 시작해 주세요.'});
+  }
+});
 els.prev.addEventListener('click',()=>{if(page>0)showPage(page-1)});
 els.next.addEventListener('click',()=>{if(page<pages.length-1)showPage(page+1)});
 $('#search').addEventListener('input',event=>render($('.filter.active').dataset.filter,event.target.value));
