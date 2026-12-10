@@ -4,6 +4,10 @@
 .level-badge{position:relative;z-index:2;align-self:start;background:#172234;padding:4px 5px}
 .reader{padding-top:16px}
 .reader-top{max-width:920px;margin:auto;position:sticky;top:-16px;background:#f8f5ef;padding:12px 0;z-index:4;border-bottom:1px solid #ddd6cd}
+.reader-top .top-audio-toggle{margin-left:auto;background:#172234;color:#fff;border:0;border-radius:6px;padding:9px 12px;font:600 12px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.reader-top .top-audio-toggle kbd{margin-left:7px;color:#c8dc76;font:10px 'DM Mono',monospace}
+.reader-top .top-audio-toggle+a{margin-left:0}
+.reader-top .top-audio-toggle[hidden]+a{margin-left:auto}
 .reader-book{display:flex;align-items:center;gap:20px;max-width:920px;margin:18px auto 14px;min-height:112px}
 .reader-cover{width:74px;height:108px;background:#172234;flex:none;box-shadow:5px 6px 0 #e4dbcd}
 .reader-cover img{display:block;width:100%;height:100%;object-fit:cover}
@@ -35,3 +39,4 @@
 .source-switch+.recording-panel+.reader-controls{margin-top:0}
 @media(max-width:700px){.reader{padding-top:8px}.reader-top{top:-8px;padding:8px 0}.reader-book{gap:12px;min-height:95px}.reader-cover{width:58px;height:84px}.reader-book h2{font-size:27px}.reader-controls{position:relative;top:auto}.progress{position:relative;top:auto}.reading-area{scroll-margin-top:60px}.control-copy{min-width:130px}.speed-select{width:100%}.voice-select{width:calc(100% - 65px)}}
 @media(max-width:700px){.source-switch button{flex:1;padding:8px 5px;font-size:11px}.recording-panel{grid-template-columns:1fr}.recording-panel audio,.recording-foot{grid-column:1}.recording-foot{flex-wrap:wrap}}
+@media(max-width:700px){.reader-top .top-audio-toggle{padding:8px}.reader-top .top-audio-toggle kbd{display:none}}
